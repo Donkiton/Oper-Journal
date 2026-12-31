@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="./app_version.py"><img src="https://img.shields.io/badge/v1.0.9-007aff?style=flat-square" alt="版本 1.0.9"></a>
+  <a href="./app_version.py"><img src="https://img.shields.io/badge/v1.0.10-007aff?style=flat-square" alt="版本 1.0.10"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-007aff?style=flat-square" alt="Windows 10 和 11">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square" alt="Python 3.10 或更高版本">
   <img src="https://img.shields.io/badge/SQLite-local-6e6e73?style=flat-square" alt="SQLite 本地存储">
@@ -58,7 +58,7 @@ python -m venv .venv
 | `data/journal.db` | SQLite 病例数据库 |
 | `settings.json` | 共享设置和基础数据列表 |
 | `backups/` | 数据库备份 |
-| `.journal.lock` | 防止同时使用的锁文件 |
+| `.journal.lock` | 防止同时使用的锁文件，记录计算机名、Windows 帐户和启动时间 |
 | `UPD/` | 更新清单和版本压缩包 |
 
 连接日志时，每个 ISO 周创建一次备份。这项检查在应用运行时执行，并非独立的后台定时任务。
@@ -86,7 +86,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe build_release.py
 ```
 
-输出为 `dist/JournalPatients/` 文件夹和 `dist/JournalPatients-1.0.9.zip` 压缩包。迁移时请复制整个应用文件夹。版本以 [`app_version.py`](./app_version.py) 为准；源码版本可能高于最新的 GitHub Release。
+输出为 `dist/JournalPatients/` 文件夹和 `dist/JournalPatients-1.0.10.zip` 压缩包。迁移时请复制整个应用文件夹。版本以 [`app_version.py`](./app_version.py) 为准；源码版本可能高于最新的 GitHub Release。
 
 将更新放入日志的共享文件夹：
 

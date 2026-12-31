@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="./app_version.py"><img src="https://img.shields.io/badge/v1.0.9-007aff?style=flat-square" alt="Version 1.0.9"></a>
+  <a href="./app_version.py"><img src="https://img.shields.io/badge/v1.0.10-007aff?style=flat-square" alt="Version 1.0.10"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-007aff?style=flat-square" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square" alt="Python 3.10 or later">
   <img src="https://img.shields.io/badge/SQLite-local-6e6e73?style=flat-square" alt="Local SQLite storage">
@@ -58,7 +58,7 @@ The selected journal folder contains:
 | `data/journal.db` | SQLite case database |
 | `settings.json` | Shared settings and reference lists |
 | `backups/` | Database backups |
-| `.journal.lock` | Lock preventing simultaneous use |
+| `.journal.lock` | Single-instance lock, computer name, Windows account and startup time |
 | `UPD/` | Update manifest and release archives |
 
 One backup is created per ISO week when connecting to the journal. This check runs within the app, rather than on an independent background schedule.
@@ -86,7 +86,7 @@ From the project directory, after creating `.venv`:
 .\.venv\Scripts\python.exe build_release.py
 ```
 
-The output is `dist/JournalPatients/` and `dist/JournalPatients-1.0.9.zip`. Copy the entire application folder. [`app_version.py`](./app_version.py) is the version source; the code may be newer than the latest GitHub Release.
+The output is `dist/JournalPatients/` and `dist/JournalPatients-1.0.10.zip`. Copy the entire application folder. [`app_version.py`](./app_version.py) is the version source; the code may be newer than the latest GitHub Release.
 
 To place an update in the shared journal folder:
 
