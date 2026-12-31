@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="./app_version.py"><img src="https://img.shields.io/badge/v1.0.9-007aff?style=flat-square" alt="Version 1.0.9"></a>
+  <a href="./app_version.py"><img src="https://img.shields.io/badge/v1.0.10-007aff?style=flat-square" alt="Version 1.0.10"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-007aff?style=flat-square" alt="Windows 10 und 11">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square" alt="Python 3.10 oder neuer">
   <img src="https://img.shields.io/badge/SQLite-lokal-6e6e73?style=flat-square" alt="Lokale Datenspeicherung mit SQLite">
@@ -58,7 +58,7 @@ Der ausgewählte Journalordner enthält:
 | `data/journal.db` | SQLite-Datenbank der Fälle |
 | `settings.json` | Gemeinsame Einstellungen und Auswahllisten |
 | `backups/` | Sicherungskopien der Datenbank |
-| `.journal.lock` | Sperre gegen gleichzeitige Nutzung |
+| `.journal.lock` | Sperre gegen gleichzeitige Nutzung, Computername, Windows-Konto und Startzeit |
 | `UPD/` | Update-Manifest und Versionsarchive |
 
 Beim Verbinden mit dem Journal wird eine Sicherungskopie pro ISO-Kalenderwoche erstellt. Die Prüfung erfolgt innerhalb der Anwendung, ohne unabhängigen Zeitplan im Hintergrund.
@@ -86,7 +86,7 @@ Führen Sie nach dem Anlegen von `.venv` im Projektverzeichnis folgende Befehle 
 .\.venv\Scripts\python.exe build_release.py
 ```
 
-Es entstehen der Ordner `dist/JournalPatients/` und das Archiv `dist/JournalPatients-1.0.9.zip`. Kopieren Sie immer den gesamten Anwendungsordner. Die Version wird in [`app_version.py`](./app_version.py) festgelegt; der Quellcode kann neuer sein als das letzte GitHub Release.
+Es entstehen der Ordner `dist/JournalPatients/` und das Archiv `dist/JournalPatients-1.0.10.zip`. Kopieren Sie immer den gesamten Anwendungsordner. Die Version wird in [`app_version.py`](./app_version.py) festgelegt; der Quellcode kann neuer sein als das letzte GitHub Release.
 
 So stellen Sie ein Update im gemeinsamen Journalordner bereit:
 

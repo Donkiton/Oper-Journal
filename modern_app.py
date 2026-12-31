@@ -8,7 +8,9 @@ import argparse
 import json
 import ctypes
 import os
+import re
 import shutil
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -18,6 +20,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 PROCESS_STARTED_AT = time.perf_counter()
+PROCESS_STARTED_LOCAL = datetime.now().astimezone()
 
 from PySide6.QtCore import QEasingCurve, QEvent, QObject, QParallelAnimationGroup, QPoint, QPropertyAnimation, QRect, QRectF, QSize, QThread, QTime, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap, QRegion
@@ -177,12 +180,22 @@ _close_handle.restype = wintypes.BOOL
 _delete_file = _kernel32.DeleteFileW
 _delete_file.argtypes = [wintypes.LPCWSTR]
 _delete_file.restype = wintypes.BOOL
+_read_file = _kernel32.ReadFile
+_write_file = _kernel32.WriteFile
+for _transfer in (_read_file, _write_file):
+    _transfer.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(_Overlapped)]
+    _transfer.restype = wintypes.BOOL
+_set_end_of_file = _kernel32.SetEndOfFile
+_set_end_of_file.argtypes = [wintypes.HANDLE]
+_set_end_of_file.restype = wintypes.BOOL
 
 _GENERIC_READ, _GENERIC_WRITE = 0x80000000, 0x40000000
 _FILE_SHARE_READ, _FILE_SHARE_WRITE, _FILE_SHARE_DELETE = 0x1, 0x2, 0x4
 _OPEN_ALWAYS, _FILE_ATTRIBUTE_NORMAL = 4, 0x80
 _LOCKFILE_FAIL_IMMEDIATELY, _LOCKFILE_EXCLUSIVE_LOCK = 0x1, 0x2
 _INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+_ERROR_LOCK_VIOLATION = 33
+_LOCK_OWNER_LIMIT = 2048
 
 
 def migrate_legacy_settings() -> None:
@@ -823,15 +836,87 @@ class DataStore:
         self.save_settings()
 
 
+def _lock_owner_data() -> bytes:
+    user = os.getlogin()
+    domain = os.environ.get("USERDOMAIN")
+    owner = {
+        "computer": socket.gethostname(),
+        "user": f"{domain}\\{user}" if domain else user,
+        "started": PROCESS_STARTED_LOCAL.isoformat(timespec="seconds"),
+    }
+    return json.dumps(owner, ensure_ascii=False).encode("utf-8")
+
+
+def _publish_lock_owner(handle: int) -> _Overlapped | None:
+    # Байт 0 по-прежнему исключает второй запуск. Байт 1 блокируем только
+    # после записи, чтобы старый клиент или сбой записи не выдали данные
+    # прошлой сессии за текущие. При аварийном выходе Windows снимет оба замка.
+    try:
+        data = _lock_owner_data()
+    except (OSError, UnicodeError):
+        return None
+    if len(data) > _LOCK_OWNER_LIMIT:
+        return None
+    payload = b"  " + data
+    written = wintypes.DWORD()
+    if not _write_file(handle, payload, len(payload), ctypes.byref(written), None):
+        return None
+    if written.value != len(payload) or not _set_end_of_file(handle):
+        return None
+    marker = _Overlapped(offset=1)
+    flags = _LOCKFILE_EXCLUSIVE_LOCK | _LOCKFILE_FAIL_IMMEDIATELY
+    if not _lock_file_ex(handle, flags, 0, 1, 0, ctypes.byref(marker)):
+        return None
+    return marker
+
+
+def _read_lock_owner(handle: int) -> str:
+    # Читаем через тот же открытый файл, на котором получили конфликт.
+    # При живой метке чтение байта 1 запрещено, JSON с байта 2 доступен.
+    buffer = ctypes.create_string_buffer(_LOCK_OWNER_LIMIT + 1)
+    count = wintypes.DWORD()
+    marker = _Overlapped(offset=1)
+    if _read_file(handle, buffer, 1, ctypes.byref(count), ctypes.byref(marker)):
+        return ""
+    if ctypes.get_last_error() != _ERROR_LOCK_VIOLATION:
+        return ""
+    data = _Overlapped(offset=2)
+    if not _read_file(handle, buffer, len(buffer), ctypes.byref(count), ctypes.byref(data)):
+        return ""
+    if not 0 < count.value <= _LOCK_OWNER_LIMIT:
+        return ""
+    try:
+        owner = json.loads(buffer.raw[:count.value].decode("utf-8"))
+        computer, user = owner["computer"], owner["user"]
+        if not all(isinstance(s, str) and s.strip() and s.isprintable() and len(s) <= 256 for s in (computer, user)):
+            return ""
+        started = datetime.fromisoformat(owner["started"])
+        if started.tzinfo is None:
+            return ""
+        return f"Компьютер: {computer}\nПользователь: {user}\nВремя запуска: {started:%d.%m.%Y %H:%M}"
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return ""
+
+
 class ProgramInstanceLock:
     """Эксклюзивная блокировка для общей папки приложения в сети."""
     def __init__(self, path: Path) -> None:
         self.path = path
         self.handle: int | None = None
         self.overlapped = _Overlapped()
+        self.owner_marker: _Overlapped | None = None
         self.error_code = 0
+        self.owner_details = ""
+
+    def conflict_message(self, fallback: str) -> str:
+        if not self.owner_details:
+            return fallback
+        # QLabel не переносит длинные доменные имена без пробелов.
+        details = re.sub(r"(\S{24})(?=\S)", r"\1" + "\u200b", self.owner_details)
+        return details + "\n\nЧтобы продолжить, закройте журнал на указанном компьютере."
 
     def acquire(self) -> bool:
+        self.owner_details = ""
         ctypes.set_last_error(0)
         handle = _create_file(
             str(self.path),
@@ -847,10 +932,15 @@ class ProgramInstanceLock:
             return False
         if not _lock_file_ex(handle, _LOCKFILE_EXCLUSIVE_LOCK | _LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, ctypes.byref(self.overlapped)):
             self.error_code = ctypes.get_last_error()
-            _close_handle(handle)
+            try:
+                if self.error_code == _ERROR_LOCK_VIOLATION:
+                    self.owner_details = _read_lock_owner(handle)
+            finally:
+                _close_handle(handle)
             return False
         self.handle = handle
         self.error_code = 0
+        self.owner_marker = _publish_lock_owner(handle)
         return True
 
     def release(self) -> None:
@@ -861,6 +951,11 @@ class ProgramInstanceLock:
             # удалению, но не даёт новой копии открыть старое имя до close.
             _delete_file(str(self.path))
         finally:
+            # Даже если файл не удалён, следующий владелец не должен
+            # получить байт 0, пока ещё действует метка прежней сессии.
+            if self.owner_marker is not None:
+                _unlock_file_ex(self.handle, 0, 1, 0, ctypes.byref(self.owner_marker))
+                self.owner_marker = None
             _unlock_file_ex(self.handle, 0, 1, 0, ctypes.byref(self.overlapped))
             _close_handle(self.handle)
             self.handle = None
@@ -1113,6 +1208,7 @@ class ValidationErrorDialog(QDialog):
         heading = QLabel(title)
         heading.setObjectName("dialogTitle")
         details = QLabel(message)
+        details.setTextFormat(Qt.TextFormat.PlainText)
         details.setObjectName("muted")
         details.setWordWrap(True)
 
@@ -1130,6 +1226,7 @@ class ValidationErrorDialog(QDialog):
         layout.addLayout(actions)
         body_layout.addWidget(content)
         outer.addWidget(body, 1)
+        self.setFixedHeight(max(self.height(), outer.totalHeightForWidth(self.width())))
         self.update_window_mask()
         acknowledge.setFocus()
 
@@ -1540,8 +1637,11 @@ def open_database_root(
 
     instance_lock = ProgramInstanceLock(root / ".journal.lock")
     if not instance_lock.acquire():
-        if instance_lock.error_code == 33:
-            return None, "locked", "Общий файл журнала уже заблокирован."
+        if instance_lock.error_code == _ERROR_LOCK_VIOLATION:
+            return None, "locked", instance_lock.conflict_message(
+                "Журнал уже используется на другом компьютере. "
+                "Закройте его там, прежде чем продолжить работу здесь."
+            )
         return None, "access", f"Не удалось создать файл блокировки (код {instance_lock.error_code})."
 
     if not store.connect(root):
@@ -2314,10 +2414,10 @@ class JournalWindow(QMainWindow):
 
         new_lock = ProgramInstanceLock(root / ".journal.lock")
         if not new_lock.acquire():
-            if new_lock.error_code == 33:
+            if new_lock.error_code == _ERROR_LOCK_VIOLATION:
                 self.show_validation_error(
                     "Журнал уже открыт",
-                    "Выбранная общая база сейчас используется на другом компьютере.",
+                    new_lock.conflict_message("Выбранная общая база сейчас используется на другом компьютере."),
                 )
             else:
                 DatabaseAccessDialog(
@@ -2511,12 +2611,7 @@ def establish_startup_database(
         if status == "locked":
             if ACTIVE_STARTUP_LOGGER:
                 ACTIVE_STARTUP_LOGGER.log("Запуск отменён: экземпляр уже открыт")
-            ValidationErrorDialog(
-                "Программа уже открыта",
-                "Журнал уже используется на другом компьютере. "
-                "Закройте его там, прежде чем продолжить работу здесь.",
-                None,
-            ).exec()
+            ValidationErrorDialog("Программа уже открыта", details, None).exec()
             return None, None
 
         if status == "update_required":

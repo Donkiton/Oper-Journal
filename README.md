@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="./app_version.py"><img src="https://img.shields.io/badge/v1.0.9-007aff?style=flat-square" alt="Версия 1.0.9"></a>
+  <a href="./app_version.py"><img src="https://img.shields.io/badge/v1.0.10-007aff?style=flat-square" alt="Версия 1.0.10"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-007aff?style=flat-square" alt="Windows 10 и 11">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square" alt="Python 3.10 или новее">
   <img src="https://img.shields.io/badge/SQLite-локально-6e6e73?style=flat-square" alt="Локальное хранение в SQLite">
@@ -58,7 +58,7 @@ python -m venv .venv
 | `data/journal.db` | База случаев SQLite |
 | `settings.json` | Общие настройки и справочники |
 | `backups/` | Резервные копии базы |
-| `.journal.lock` | Блокировка одновременного запуска |
+| `.journal.lock` | Блокировка одновременного запуска, имя компьютера, учётная запись Windows и время запуска |
 | `UPD/` | Манифест и архивы обновлений |
 
 При подключении создаётся одна резервная копия за ISO-неделю. Это проверка при работе приложения, а не отдельное фоновое расписание.
@@ -86,7 +86,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe build_release.py
 ```
 
-Результат — папка `dist/JournalPatients/` и архив `dist/JournalPatients-1.0.9.zip`. Переносите всю папку приложения. Источник версии — [`app_version.py`](./app_version.py); версия кода может быть новее GitHub Release.
+Результат — папка `dist/JournalPatients/` и архив `dist/JournalPatients-1.0.10.zip`. Переносите всю папку приложения. Источник версии — [`app_version.py`](./app_version.py); версия кода может быть новее GitHub Release.
 
 Чтобы разместить обновление в общей папке журнала:
 

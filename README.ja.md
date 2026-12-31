@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="./app_version.py"><img src="https://img.shields.io/badge/v1.0.9-007aff?style=flat-square" alt="バージョン 1.0.9"></a>
+  <a href="./app_version.py"><img src="https://img.shields.io/badge/v1.0.10-007aff?style=flat-square" alt="バージョン 1.0.10"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-007aff?style=flat-square" alt="Windows 10 および 11">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square" alt="Python 3.10 以降">
   <img src="https://img.shields.io/badge/SQLite-local-6e6e73?style=flat-square" alt="SQLite によるローカル保存">
@@ -58,7 +58,7 @@ python -m venv .venv
 | `data/journal.db` | SQLite の症例データベース |
 | `settings.json` | 共通設定とマスター一覧 |
 | `backups/` | データベースのバックアップ |
-| `.journal.lock` | 同時利用を防ぐロックファイル |
+| `.journal.lock` | 同時利用を防ぐロック、コンピューター名、Windows アカウント、起動時刻 |
 | `UPD/` | 更新マニフェストとリリースのアーカイブ |
 
 記録簿への接続時に、ISO 週ごとに 1 回バックアップを作成します。この確認はアプリの動作中に行われ、独立したバックグラウンドの定期処理ではありません。
@@ -86,7 +86,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe build_release.py
 ```
 
-`dist/JournalPatients/` フォルダーと `dist/JournalPatients-1.0.9.zip` が生成されます。移動する際は、アプリのフォルダー全体をコピーしてください。バージョンの定義元は [`app_version.py`](./app_version.py) です。ソースのバージョンが最新の GitHub Release より新しい場合があります。
+`dist/JournalPatients/` フォルダーと `dist/JournalPatients-1.0.10.zip` が生成されます。移動する際は、アプリのフォルダー全体をコピーしてください。バージョンの定義元は [`app_version.py`](./app_version.py) です。ソースのバージョンが最新の GitHub Release より新しい場合があります。
 
 記録簿の共有フォルダーに更新を配置するには、次を実行します。
 
